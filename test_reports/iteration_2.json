@@ -1,0 +1,24 @@
+{
+  "iteration": 2,
+  "summary": "Retest: re-ran all 8 browser checks and the 4 backend pytest files (12 artifacts) from iteration 1. The previously failed mobile overflow bug (Possession select on /explore at 390px) is confirmed FIXED. 12 passed, 0 failed.",
+  "passed": 12,
+  "failed": 0,
+  "bugs": [],
+  "action_items": [],
+  "retest_needed": false,
+  "checks": [
+    {"criterion": "Registration, login, logout and role access", "name": "auth-login-logout-role-access", "lane": "browser", "status": "passed", "evidence": "Re-run passed: register -> /dashboard/requirements; customer login/logout; admin sees all tabs; customer denied /admin; support sees limited tabs."},
+    {"criterion": "Registration, login, logout and role access", "name": "test_tscheck_auth_roles.py", "lane": "backend", "status": "passed", "evidence": "pytest: 8 tests passed in 1.20s (full suite incl. this file) against http://localhost:8001."},
+    {"criterion": "Explore filters & views", "name": "explore-filters-and-views", "lane": "browser", "status": "passed", "evidence": "Re-run passed: city chip, more-filters BHK=2, reset, grid/map/list views all rendered correctly."},
+    {"criterion": "Property detail: auction history + market intelligence", "name": "property-detail-auction-history-market-intel", "lane": "browser", "status": "passed", "evidence": "Re-run passed: auction-history-table + reduction banner, market-intelligence-section/comparables-table visible."},
+    {"criterion": "Requirements & matching (exact / 5 km nearby / potential)", "name": "requirements-create-edit-matches", "lane": "browser", "status": "passed", "evidence": "Re-run passed: seeded match-potential found; tscheck requirement create/edit/pause lifecycle worked."},
+    {"criterion": "Requirements & matching (exact / 5 km nearby / potential)", "name": "test_tscheck_requirements_matching.py", "lane": "backend", "status": "passed", "evidence": "pytest: part of the 8-test suite that passed in 1.20s."},
+    {"criterion": "Unified Favourites + price-drop alert", "name": "favourites-toggle-and-price-drop-alert", "lane": "browser", "status": "passed", "evidence": "Re-run passed: favourites filter, fav-toggle on/off, existing price-drop alert visible."},
+    {"criterion": "Unified Favourites + price-drop alert", "name": "test_tscheck_favourites_price_drop_alert.py", "lane": "backend", "status": "passed", "evidence": "pytest: part of the 8-test suite that passed in 1.20s."},
+    {"criterion": "Tools Centre calculators", "name": "tools-centre-calculators", "lane": "browser", "status": "passed", "evidence": "Re-run passed: 38 tool cards, EMI recalculation, scenario save, premium lock on auction-risk-assessment."},
+    {"criterion": "Enquiries, inspection, membership & compare", "name": "enquiries-membership-compare", "lane": "browser", "status": "passed", "evidence": "Re-run passed: loan enquiry success + tracker found by ref/email, compare-table populated, premium checkout -> membership updated."},
+    {"criterion": "Enquiries, inspection, membership & compare", "name": "test_tscheck_enquiries_tracker.py", "lane": "backend", "status": "passed", "evidence": "pytest: part of the 8-test suite that passed in 1.20s."},
+    {"criterion": "Admin property management & mobile", "name": "admin-property-management-and-mobile", "lane": "browser", "status": "passed", "evidence": "Re-run passed INCLUDING the previously failing mobile assertion: screenshot 'mobile-explore-no-overflow' confirms /explore with More filters open now has scrollWidth == clientWidth at 390px viewport. Fix (min-w-0, flex-1 on filter labels/selects, including Possession) verified effective. Admin Add/Edit/Archive/audit-log flows also passed."},
+    {"criterion": "Mobile layout 390px (no horizontal overflow on /explore incl. More filters)", "name": "admin-property-management-and-mobile", "lane": "browser", "status": "passed", "evidence": "Same artifact as above re-verifies the specific retest acceptance criterion: no horizontal overflow on /explore with More filters open at 390px."}
+  ]
+}

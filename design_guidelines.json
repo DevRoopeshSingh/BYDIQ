@@ -1,0 +1,317 @@
+{
+  "project_name": "AuctionIQ",
+  "design_mission": "Indian Bank-Auction & Conventional Property Discovery Intelligence Platform. Preserving the exact bespoke luxury-institutional aesthetic of the Zeta reference: warm cream canvas, deep maritime navy typography, regal muted gold accents, structured white cards, and high-density financial data badges.",
+  "theme_mode": "light",
+  "colors": {
+    "palette": {
+      "body_bg": "#FAF8F3",
+      "navy_primary": "#0F2740",
+      "navy_dark": "#0A1B2D",
+      "navy_surface": "#132E4C",
+      "gold_accent": "#C5A059",
+      "gold_hover": "#B38F46",
+      "gold_subtle": "#F6F1E3",
+      "card_bg": "#FFFFFF",
+      "card_border": "#E8E4DA",
+      "card_border_subtle": "#F0ECE1",
+      "text_primary": "#1F1F1F",
+      "text_secondary": "#59616D",
+      "text_muted": "#8A94A0",
+      "badge_green_bg": "#E8F5E9",
+      "badge_green_text": "#1E7E34",
+      "badge_amber_bg": "#FFF3E0",
+      "badge_amber_text": "#B76E00",
+      "badge_red_bg": "#FFEBEE",
+      "badge_red_text": "#C62828",
+      "badge_blue_bg": "#E3F2FD",
+      "badge_blue_text": "#0F2740"
+    },
+    "surfaces": [
+      {
+        "name": "page",
+        "kind": "solid",
+        "bg": "#FAF8F3",
+        "on_bg": "#1F1F1F",
+        "on_bg_muted": "#59616D",
+        "roles": {
+          "link": "#0F2740",
+          "error": "#B00020",
+          "success": "#1E7E34"
+        }
+      },
+      {
+        "name": "panel",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#1F1F1F",
+        "on_bg_muted": "#59616D",
+        "roles": {
+          "link": "#0F2740",
+          "error": "#B00020",
+          "success": "#1E7E34"
+        }
+      },
+      {
+        "name": "inverse",
+        "kind": "solid",
+        "bg": "#0F2740",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#C5CFDA",
+        "roles": {
+          "link": "#C5A059",
+          "error": "#FF8A80",
+          "success": "#A5D6A7"
+        }
+      },
+      {
+        "name": "hero",
+        "kind": "image",
+        "contrast_against": "#0A1B2D",
+        "guarantee": "scrim: linear-gradient(180deg, rgba(10,27,45,0.85) 0%, rgba(15,39,64,0.92) 100%)",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#D6DEE7",
+        "roles": {
+          "link": "#F5C97A",
+          "error": "#FF8A80",
+          "success": "#81C784"
+        }
+      },
+      {
+        "name": "gold_banner",
+        "kind": "solid",
+        "bg": "#F6F1E3",
+        "on_bg": "#0F2740",
+        "on_bg_muted": "#655938",
+        "roles": {
+          "link": "#0F2740",
+          "error": "#B00020",
+          "success": "#1E7E34"
+        }
+      }
+    ],
+    "accent": "#C5A059",
+    "on_accent": "#FFFFFF"
+  },
+  "typography": {
+    "font_family_headings": "Georgia, Cambria, 'Times New Roman', serif",
+    "font_family_body": "Arial, Helvetica, -apple-system, BlinkMacSystemFont, sans-serif",
+    "font_family_mono": "'JetBrains Mono', 'IBM Plex Mono', Menlo, monospace",
+    "scale_px": {
+      "display": 56,
+      "h1": 42,
+      "h2": 32,
+      "h3": 24,
+      "body": 16,
+      "caption": 14
+    },
+    "heading_letter_spacing": "-0.025em",
+    "tagline_letter_spacing": "0.18em",
+    "body_tracking": "normal"
+  },
+  "entry_surfaces": {
+    "/": "Hero with dark navy Mumbai skyline overlay, serif gold-accented heading, central multi-city search pill with gold submit button, quick filter chips below",
+    "/explore": "Split layout: top filter bar in rounded-xl bordered white panel with native-style selects, segmented view toggle (Simple List / Grid Cards / Interactive Map), property stream below",
+    "/property/:id": "Editorial luxury layout: sticky left gallery + bank metadata bar, right column with reserve price breakdown, 35% below market delta, auction countdown, bid history chart and market intel tabs",
+    "/login": "Branded split panel: left navy institutional positioning showcase with gold highlights, right crisp white login form with email/password and mock OTP",
+    "/register": "Branded split panel: left investor tier preview with gold badge, right structured onboarding form with investor requirement tags",
+    "/requirements": "Two-column intent matcher: left requirement specification form (budget, city, possession state), right real-time Exact / 5km Nearby / Potential matches radar",
+    "/favourites": "Curated watchlist grid with price-drop indicators, auction date calendar export, and direct multi-property comparison launcher",
+    "/compare": "Side-by-side sticky column matrix comparing 2-4 properties across SARFAESI status, reserve vs market, legal clearance, and inspection risk",
+    "/dashboard": "Navy sidebar navigation + cream canvas dashboard with portfolio metrics, matched property feed, saved calculators, and bidding status",
+    "/tools": "Tools Intelligence Centre: 38 categorized financial calculators with responsive slider inputs, real-time formula breakups, EMI/yield visualizations, and PDF export",
+    "/learn": "Knowledge repository: SARFAESI glossary, auction step-by-step guides, DRT court process explainer, and video walkthroughs in editorial cards",
+    "/loan-inspection": "Institutional service desk: Auction loan pre-approval pipeline and physical property inspection booking flow with slot selection",
+    "/hni": "High Net-Worth Investor Lounge: bespoke dark navy & gold velvet aesthetic with off-market bulk distress portfolio deals and dedicated relationship manager booking",
+    "/pricing": "Membership tier grid: FREE Explorer / ₹850 Pro Bidder / ₹1,250 HNI Elite with Indian Rupee formatting and instant feature matrix comparison",
+    "/admin": "Institutional admin console with property ingest, SARFAESI document verification pipeline, user audit logs, and analytics overview"
+  },
+  "header_and_navigation": {
+    "style": "Fixed top nav with 95% white opacity, delicate bottom border (#E8E4DA), z-50",
+    "logo": {
+      "text_main": "Auction",
+      "text_main_color": "#0F2740",
+      "text_main_font": "Georgia, serif",
+      "text_highlight": "IQ",
+      "text_highlight_color": "#C5A059",
+      "tagline": "DISCOVER · ANALYSE · INVEST",
+      "tagline_style": "text-[9px] uppercase font-bold tracking-[0.2em] text-[#59616D] mt-[-2px]"
+    },
+    "nav_links": [
+      { "label": "Explore", "path": "/explore" },
+      { "label": "Requirements", "path": "/requirements" },
+      { "label": "Tools (38)", "path": "/tools" },
+      { "label": "Auction Loan", "path": "/loan-inspection" },
+      { "label": "HNI Desk", "path": "/hni" },
+      { "label": "Learn", "path": "/learn" },
+      { "label": "Pricing", "path": "/pricing" }
+    ],
+    "active_nav_pill": "bg-[#ECEAE2] text-[#0F2740] font-semibold border-b-2 border-[#C5A059] rounded-md px-3 py-1.5",
+    "right_ctas": {
+      "search_circle_icon": "Navy circle with white magnifying glass glyph",
+      "login_btn": "Border border-[#0F2740] text-[#0F2740] bg-transparent hover:bg-[#0F2740]/5 rounded-md px-4 py-2 font-medium text-sm",
+      "get_started_btn": "bg-[#C5A059] hover:bg-[#B38F46] text-white font-bold rounded-md px-5 py-2 text-sm shadow-sm"
+    }
+  },
+  "property_card_spec": {
+    "container": "bg-white rounded-2xl border border-[#E8E4DA] hover:border-[#C5A059] transition-all p-5 shadow-sm hover:shadow-md",
+    "id_badge": "bg-[#F0ECE1] text-[#0F2740] font-mono text-xs px-2.5 py-1 rounded font-semibold",
+    "bank_badge": "bg-[#E3F2FD] text-[#0F2740] text-xs px-2.5 py-1 rounded font-medium flex items-center gap-1.5",
+    "notice_type_badge": "bg-[#F6F1E3] text-[#7A5E1E] text-xs px-2.5 py-1 rounded font-medium border border-[#E4D8BE]",
+    "possession_badge": {
+      "physical": "bg-[#E8F5E9] text-[#1E7E34] text-xs px-3 py-1 rounded-full font-semibold inline-flex items-center gap-1",
+      "symbolic": "bg-[#FFF3E0] text-[#B76E00] text-xs px-3 py-1 rounded-full font-semibold inline-flex items-center gap-1"
+    },
+    "title": "text-xl font-bold font-serif text-[#0F2740] hover:text-[#C5A059] transition-colors line-clamp-1",
+    "price_block": {
+      "reserve_label": "text-xs uppercase font-medium text-[#59616D] tracking-wider",
+      "price_value": "text-2xl font-bold font-serif text-[#0F2740]",
+      "market_strike": "text-sm text-[#8A94A0] line-through ml-2",
+      "discount_pill": "text-xs font-bold text-[#1E7E34] bg-[#E8F5E9] px-2 py-0.5 rounded ml-1.5"
+    },
+    "action_buttons": {
+      "legal_report": "bg-[#0F2740] hover:bg-[#132E4C] text-white font-medium text-xs rounded-md px-3.5 py-2",
+      "visit_house": "bg-[#FDFBF7] border border-[#C5A059] text-[#7A5E1E] hover:bg-[#F6F1E3] font-medium text-xs rounded-md px-3.5 py-2",
+      "loan_help": "bg-white border border-[#CBD5E1] text-[#0F2740] hover:bg-[#F8FAFC] font-medium text-xs rounded-md px-3 py-2"
+    }
+  },
+  "image_urls": {
+    "hero_skyline": {
+      "url": "https://images.unsplash.com/photo-1666843527155-14ec5f016802?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNzl8MHwxfHNlYXJjaHwxfHxtdW1iYWklMjBza3lsaW5lJTIwbmlnaHR8ZW58MHx8fHwxNzk0NjAwNzY2fDA&ixlib=rb-4.1.0&q=85",
+      "category": "Hero Background",
+      "description": "Mumbai Marine Drive Queen's Necklace illuminated skyline at dusk for dark hero overlay"
+    },
+    "hero_skyline_alt": {
+      "url": "https://images.unsplash.com/photo-1643756173714-5b492591768c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNzl8MHwxfHNlYXJjaHwzfHxtdW1iYWklMjBza3lsaW5lJTIwbmlnaHR8ZW58MHx8fHwxNzk0NjAwNzY2fDA&ixlib=rb-4.1.0&q=85",
+      "category": "Hero Alternative",
+      "description": "Night city lights skyline for HNI lounge background"
+    },
+    "luxury_apartment_1": {
+      "url": "https://images.unsplash.com/photo-1680416124510-5eae1beca412?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1Mjh8MHwxfHNlYXJjaHwzfHxsdXh1cnklMjBhcGFydG1lbnQlMjBpbnRlcmlvcnxlbnwwfHx8fDE3OTQ2MDA3NjZ8MA&ixlib=rb-4.1.0&q=85",
+      "category": "Property Detail & Cards",
+      "description": "Luxury sea-facing apartment living room interior in Worli Mumbai"
+    },
+    "luxury_apartment_2": {
+      "url": "https://images.unsplash.com/photo-1757924461488-ef9ad0670978?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1Mjh8MHwxfHNlYXJjaHw0fHxsdXh1cnklMjBhcGFydG1lbnQlMjBpbnRlcmlvcnxlbnwwfHx8fDE3OTQ2MDA3NjZ8MA&ixlib=rb-4.1.0&q=85",
+      "category": "Property Detail & Cards",
+      "description": "Modern apartment interior with floor-to-ceiling windows"
+    },
+    "luxury_apartment_3": {
+      "url": "https://images.unsplash.com/photo-1738168246881-40f35f8aba0a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1Mjh8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjBhcGFydG1lbnQlMjBpbnRlcmlvcnxlbnwwfHx8fDE3OTQ2MDA3NjZ8MA&ixlib=rb-4.1.0&q=85",
+      "category": "Property Detail & Cards",
+      "description": "Premium living room with olive accents for high-value properties"
+    }
+  },
+  "tools_centre_spec": {
+    "total_calculators": 38,
+    "categories": [
+      {
+        "id": "auction_cost",
+        "name": "Auction & Acquisition Costs",
+        "count": 7,
+        "calculators": [
+          "Total Acquisition Cost (Reserve + EMD + Stamp + Legal)",
+          "Stamp Duty & Registration Calculator (State-wise: MH, DL, KA, TS, TN)",
+          "TDS on Auction Property (Section 194-IA 1%)",
+          "GST on Bank Auction vs Under-Construction",
+          "SARFAESI Encumbrance & Pending Dues Estimator",
+          "Municipal Property Tax Arrears Calculator",
+          "Society Maintenance & Transfer Charges Estimator"
+        ]
+      },
+      {
+        "id": "bidding_roi",
+        "name": "Bidding Strategy & ROI",
+        "count": 8,
+        "calculators": [
+          "Maximum Viable Bid (Reverse DCF from Market Value)",
+          "Distress Discount Arbitrage Analyzer",
+          "Holding Period Yield & Net IRR Calculator",
+          "Capital Gains Tax (Short Term vs Long Term Real Estate)",
+          "Rental Yield & Cash-on-Cash Return",
+          "Flip Profitability & Renovation Budgeter",
+          "Bid Increment Risk Simulator",
+          "Opportunity Cost: Auction vs Fixed Deposit / Equity Index"
+        ]
+      },
+      {
+        "id": "loan_emi",
+        "name": "Loans & Financing",
+        "count": 8,
+        "calculators": [
+          "Bank Auction Home Loan EMI & Eligibility",
+          "Bridge Loan & Short-Term Funding Cost",
+          "EMD Forfeiture Risk & Penalty Estimator",
+          "Pre-Payment vs Extended Tenancy Benefit",
+          "LTV & Margin Money Requirement Estimator",
+          "Mortgage Balance Transfer Savings",
+          "Interest Rate Sensitivity Matrix",
+          "Tax Deductions (80C Principal + 24b Interest)"
+        ]
+      },
+      {
+        "id": "legal_risk",
+        "name": "Legal, Valuation & Possession",
+        "count": 8,
+        "calculators": [
+          "Physical vs Symbolic Possession Timeline Risk",
+          "CERSAI & Title Search Cost Estimator",
+          "DRT Court Appeal Risk Delay Estimator",
+          "Market Value per Sq Ft (Circle Rate vs Market Rate)",
+          "Built-Up vs Carpet Area Loading Calculator",
+          "Farmland / NA Plot Conversion Fee Estimator",
+          "Commercial Cap Rate & Lease Discounting",
+          "Undivided Share of Land (UDS) Valuation"
+        ]
+      },
+      {
+        "id": "hni_portfolio",
+        "name": "HNI & Bulk Portfolio",
+        "count": 7,
+        "calculators": [
+          "Multi-Asset Auction Portfolio Blended Yield",
+          "NPL (Non-Performing Loan) Asset Haircut Analyzer",
+          "Fractional Ownership IRR & Dividend Split",
+          "Warehouse & Logistics Yield Calculator",
+          "Industrial Plot Allotment & MIDC Transfer Duty",
+          "Inflation-Adjusted Real Estate Wealth Compounding",
+          "Succession & Estate Tax Shield Calculator"
+        ]
+      }
+    ]
+  },
+  "data_seed_manifest": {
+    "cities": ["Mumbai", "Delhi NCR", "Bengaluru", "Pune", "Hyderabad", "Chennai", "Kolkata", "Ahmedabad"],
+    "banks": [
+      { "name": "State Bank of India", "code": "SBI", "color": "#1A5276" },
+      { "name": "HDFC Bank", "code": "HDFC", "color": "#004C8F" },
+      { "name": "ICICI Bank", "code": "ICICI", "color": "#B02A30" },
+      { "name": "Bank of Baroda", "code": "BOB", "color": "#E65100" },
+      { "name": "Punjab National Bank", "code": "PNB", "color": "#A93226" },
+      { "name": "Axis Bank", "code": "AXIS", "color": "#861F41" },
+      { "name": "Canara Bank", "code": "CANARA", "color": "#00838F" },
+      { "name": "Union Bank of India", "code": "UBI", "color": "#1565C0" }
+    ],
+    "sample_properties_count": 32
+  },
+  "motion": {
+    "page_transitions": "Fade in with 0.2s ease-out",
+    "filter_drawer": "Smooth slide-in-from-top or toggle with 0.15s ease",
+    "card_hover": "Transform translateY(-2px), border color smooth transition 0.15s",
+    "respect_reduced_motion": "Disable all continuous pulse or bounce animations when prefers-reduced-motion is active"
+  },
+  "accessibility": {
+    "min_contrast": "All body copy meets 4.5:1 WCAG AA against background surfaces. #1F1F1F text on #FAF8F3 has >13:1 contrast.",
+    "keyboard_nav": "Full tab indices across property cards, modal dialogs, search inputs, and segmented view toggles.",
+    "testing_attribute": "data-testid mandatory on all search inputs, filter dropdowns, property card actions, tabs, calculator sliders, and forms."
+  },
+  "instructions_to_main_agent": [
+    "RETAIN EXACT VISUAL IDENTITY: body bg #FAF8F3, Georgia serif bold navy #0F2740 for headings and prices, gold #C5A059 for primary action buttons ('Get Started', 'Calculate', 'Search'), clean white rounded-2xl cards with #E8E4DA border.",
+    "DO NOT USE GENERIC PURPLE SAAS PALETTE: The branding is authoritative, financial, and bespoke Indian institutional real estate.",
+    "IMPLEMENT ALL 15 CORE ROUTES: Home (/), Explore (/explore), Property Detail (/property/:id), Requirements & Matching (/requirements), Favourites (/favourites), Compare (/compare), Dashboard (/dashboard), Tools Centre (/tools), Learn Articles (/learn), Auction Loan & Inspection (/loan-inspection), HNI Desk (/hni), Pricing (/pricing), Login (/login), Register (/register), Admin Console (/admin).",
+    "TOOLS CENTRE: Fully interactive with 38 working financial/auction calculators categorized into 5 tabs, with realistic default inputs, interactive sliders, dynamic result cards with breakdown, and copy/export functionality.",
+    "EXPLORE VIEWS: Implement Simple List view (compact high-density), Grid Cards view (visual rich), and interactive Map view (interactive Leaflet map with property markers and preview callouts).",
+    "REQUIREMENTS MATCHING ENGINE: Build the 3-tier matcher (Exact Match, Nearby 5km Radius Match, Potential Value Match) with visual match confidence bars and notify toggle.",
+    "MOCK DATA & BADGES: Label all simulated market values and auction documents with clear 'VERIFIED BANK NOTICE (SARFAESI ACT)' or 'DEMO DATA' badge to maintain institutional authenticity.",
+    "CURRENCY & LOCALE: All prices must be formatted in Indian numbering format (e.g. ₹1.45 Cr, ₹85 Lakhs, ₹12,500/sq.ft) and dates in DD MMM YYYY format."
+  ]
+}
