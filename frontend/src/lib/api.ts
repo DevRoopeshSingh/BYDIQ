@@ -4,6 +4,14 @@ const ORIGIN = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replac
 export const API_BASE = `${ORIGIN}/api/v1`;
 const BASE = API_BASE;
 
+/** Resolve backend-served /api/... asset & file URLs against VITE_API_BASE_URL when set. */
+export function resolveAssetUrl(url: string): string {
+  if (!url) return url;
+  if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("data:")) return url;
+  if (url.startsWith("/api/") && ORIGIN) return `${ORIGIN}${url}`;
+  return url;
+}
+
 // Fields are declared, not constructor parameter properties: tsconfig sets
 // erasableSyntaxOnly, which rejects `constructor(readonly status: number)`.
 export class ApiError extends Error {

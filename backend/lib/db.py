@@ -55,6 +55,10 @@ INDEXES: dict[str, list[IndexModel]] = {
     "knowledge_articles": [IndexModel([("slug", ASCENDING)], name="slug", unique=True),
                            IndexModel([("category", ASCENDING)], name="cat")],
     "webhook_events": [IndexModel([("event_id", ASCENDING)], name="event_id", unique=True)],
+    "rate_limits": [
+        IndexModel([("key", ASCENDING)], name="key", unique=True),
+        IndexModel([("expires_at", ASCENDING)], name="expires_at_ttl", expireAfterSeconds=0),
+    ],
 }
 
 

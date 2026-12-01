@@ -6,6 +6,7 @@ import { API_BASE, apiGet, apiPatch, apiPost } from "@/lib/api";
 import { apiErrorMessage, fmtDate } from "@/lib/format";
 import { Chip, Field, Panel, btn } from "@/components/bits";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { createWsReconnectManager, type WsConnState } from "./wsReconnect";
 
 interface Channel { id: string; slug: string; name: string; kind: string }
 interface ChatMsg { id: string; channel_id: string; author_name: string; author_role: string; body: string; pinned: boolean; created_at: string }
@@ -18,6 +19,8 @@ export function EmployeeChat({ opsComms }: { opsComms: React.ReactNode }) {
   const [q, setQ] = useState("");
   const [openNew, setOpenNew] = useState(false);
   const [chanName, setChanName] = useState("");
+  const [connState, setConnState] = useState<WsConnState>("disconnected");
+  const [reconnectNonce, setReconnectNonce] = useState(0);
 
   const chans = useQuery({ queryKey: ["chat-channels"], queryFn: () => apiGet<Channel[]>("/chat/channels") });
   const activeId = cid || chans.data?.[0]?.id || "";
@@ -28,12 +31,23 @@ export function EmployeeChat({ opsComms }: { opsComms: React.ReactNode }) {
   });
 
   useEffect(() => {
-    if (!activeId) return;
-    const base = API_BASE.startsWith("http") ? API_BASE.replace(/^http/, "ws") : `${window.location.origin.replace(/^http/, "ws")}${API_BASE}`;
-    const ws = new WebSocket(`${base}/ws/chat/${activeId}`);
-    ws.onmessage = () => qc.invalidateQueries({ queryKey: ["chat-msgs", activeId] });
-    return () => ws.close();
-  }, [activeId, qc]);
+    if (!activeId) {
+      setConnState("disconnected");
+      return;
+    }
+    const base = API_BASE.startsWith("http")
+      ? API_BASE.replace(/^http/, "ws")
+      : `${window.location.origin.replace(/^http/, "ws")}${API_BASE}`;
+
+    const mgr = createWsReconnectManager({
+      createSocket: () => new WebSocket(`${base}/ws/chat/${activeId}`),
+      onState: setConnState,
+      onMessage: () => qc.invalidateQueries({ queryKey: ["chat-msgs", activeId] }),
+      onSync: () => qc.invalidateQueries({ queryKey: ["chat-msgs", activeId] }),
+      onAuthExpired: () => qc.invalidateQueries({ queryKey: ["me"] }),
+    });
+    return () => mgr.dispose();
+  }, [activeId, qc, reconnectNonce]);
 
   const send = useMutation({
     mutationFn: () => apiPost(`/chat/channels/${activeId}/messages`, { body: text }),
@@ -83,8 +97,27 @@ export function EmployeeChat({ opsComms }: { opsComms: React.ReactNode }) {
           </Panel>
 
           <Panel className="flex h-[540px] flex-col p-4">
-            <div className="mb-3 flex items-center justify-between gap-2 border-b border-line pb-2">
-              <p className="font-serif font-bold text-navy"># {chans.data?.find((c) => c.id === activeId)?.name ?? "Channel"}</p>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+              <div className="flex items-center gap-2">
+                <p className="font-serif font-bold text-navy"># {chans.data?.find((c) => c.id === activeId)?.name ?? "Channel"}</p>
+                <span
+                  data-testid="chat-ws-status"
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                    connState === "connected"
+                      ? "bg-ok-soft text-ok"
+                      : connState === "disconnected"
+                        ? "bg-bad-soft text-bad"
+                        : "bg-warn-soft text-warn"
+                  }`}
+                >
+                  {connState === "connected" ? "Live" : connState}
+                </span>
+                {connState === "disconnected" && activeId && (
+                  <button type="button" onClick={() => setReconnectNonce((n) => n + 1)} className="text-[11px] font-bold text-gold-ink underline">
+                    Reconnect
+                  </button>
+                )}
+              </div>
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search messages…" className="aiq-input h-8 w-48" />
             </div>
             <div className="flex-1 space-y-3 overflow-y-auto pr-1">

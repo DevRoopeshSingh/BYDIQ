@@ -1,18 +1,21 @@
 """Inspections (staff-allocated slots, never self-booked), KYC, and the late-cancellation / no-show policy."""
 
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from lib.auth import audit, current_user, has_plan, perm
 from lib.db import db
 from lib.engine import now_utc
 from lib.notify import notify
 from lib.services import P, get_property
-from routers.admin import UPLOADS
+from lib.storage import put_object
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["inspections"])
 LATE_HOURS = 3
@@ -155,9 +158,26 @@ async def submit_kyc(doc_type: str = Form(...), doc_number: str = Form(...), con
     if not (data[:4] == b"%PDF" or data[:3] == b"\xff\xd8\xff" or data[:8] == b"\x89PNG\r\n\x1a\n"):
         raise HTTPException(422, "File content does not match an allowed type")
     fid = str(uuid.uuid4())
-    (UPLOADS / fid).write_bytes(data)
-    await db.files.insert_one({"id": fid, "property_id": None, "owner_id": user["id"], "kind": "kyc", "filename": file.filename,
-                               "content_type": file.content_type, "size": len(data), "path": str(UPLOADS / fid), "public": False, "created_at": now_utc()})
+    try:
+        stored = put_object(fid, "kyc", data, file.content_type)
+    except Exception as exc:
+        logger.error("KYC storage failed for user %s: %s", user["id"], exc)
+        raise HTTPException(502, "Could not store KYC document. Please try again.")
+    await db.files.insert_one({
+        "id": fid,
+        "property_id": None,
+        "owner_id": user["id"],
+        "kyc_user_id": user["id"],
+        "kind": "kyc",
+        "filename": file.filename,
+        "content_type": file.content_type,
+        "size": len(data),
+        "path": stored["path"],
+        "storage": stored["storage"],
+        "s3_key": stored["s3_key"],
+        "public": False,
+        "created_at": now_utc(),
+    })
     rec = {"user_id": user["id"], "user_email": user["email"], "user_name": user["name"], "doc_type": doc_type,
            "doc_number_masked": "X" * max(0, len(doc_number) - 4) + doc_number[-4:], "file_id": fid, "status": "submitted",
            "consent_at": now_utc(), "reason": None, "submitted_at": now_utc(), "retention": "Deleted 24 months after last inspection unless law requires longer"}
@@ -262,8 +282,8 @@ class FieldCheckIn(BaseModel):
 
 
 class ExpenseIn(BaseModel):
-    amount: float
-    category: str
+    amount: float = Field(gt=0, le=1_000_000)
+    category: str = Field(min_length=2, max_length=60)
     note: str | None = None
 
 
@@ -272,6 +292,13 @@ async def field_visit(iid: str, body: FieldCheckIn, user: dict = Depends(perm("v
     i = await db.inspections.find_one({"id": iid}, P)
     if not i:
         raise HTTPException(404, "Inspection not found")
+    if body.action == "check_in" and i.get("field_checked_in_at"):
+        raise HTTPException(409, "Already checked in for this inspection")
+    if body.action == "check_out":
+        if not i.get("field_checked_in_at"):
+            raise HTTPException(400, "Cannot check out before checking in")
+        if i.get("field_checked_out_at"):
+            raise HTTPException(409, "Already checked out for this inspection")
     field = "field_checked_in_at" if body.action == "check_in" else "field_checked_out_at"
     await db.inspections.update_one(
         {"id": iid},

@@ -151,18 +151,55 @@ async def compare(ids: str, request: Request):
     lvl = plan_level(user)
     if lvl < 1:
         raise HTTPException(402, "Side-by-side comparison is included with Essential and Premium.")
-    out = []
-    for pid in [i for i in ids.split(",") if i][:4]:
-        p = await get_property(pid)
-        if not p:
-            continue
-        rep = await _report(p, user)
-        hist = await _history(p["id"])
-        prem = lvl >= 2
-        out.append({"property": redact(p, lvl), "market": {k: rep[k] for k in ("asking_benchmark", "median_asking_psf", "comparable_count",
-                                                                   "confidence", "indicative_difference_pct")} if prem else None,
-                    "investment": investment_metrics(p, rep) if prem else None, "acquisition": acquisition_estimate(p),
-                    "auction_count": len(hist["events"]) if prem else None, "total_reduction_pct": hist["total_reduction_pct"] if prem else None})
-    if not out:
+    pids = [i for i in ids.split(",") if i][:4]
+    if not pids:
         raise HTTPException(404, "No valid properties to compare")
+    found = await db.properties.find({"$or": [{"id": {"$in": pids}}, {"piq_id": {"$in": pids}}]}, P).to_list(8)
+    by_key: dict[str, dict] = {}
+    for prop in found:
+        by_key[prop["id"]] = prop
+        if prop.get("piq_id"):
+            by_key[prop["piq_id"]] = prop
+    matched = [by_key[pid] for pid in pids if pid in by_key]
+    if not matched:
+        raise HTTPException(404, "No valid properties to compare")
+
+    prem = lvl >= 2
+    comps_by_city: dict[str, list[dict]] = {}
+    events_by_prop: dict[str, list[dict]] = {}
+    if prem:
+        cities = list({p["city"] for p in matched})
+        all_comps = await db.comparables.find({"city": {"$in": cities}}, P).to_list(10000)
+        for c in all_comps:
+            comps_by_city.setdefault(c["city"], []).append(c)
+        prop_ids = [p["id"] for p in matched]
+        all_events = await db.auction_events.find({"property_id": {"$in": prop_ids}}, P).sort("auction_no", 1).to_list(800)
+        for ev in all_events:
+            events_by_prop.setdefault(ev["property_id"], []).append(ev)
+
+    out = []
+    for p in matched:
+        if prem:
+            rep = market_report(p, comps_by_city.get(p["city"], []))
+            events = events_by_prop.get(p["id"], [])
+            verified = [e for e in events if e.get("verified")]
+            first = verified[0]["reserve_price"] if verified else None
+            latest = verified[-1]["reserve_price"] if verified else None
+            total_red_pct = round((first - latest) / first * 100, 2) if first and latest else 0
+            market = {k: rep[k] for k in ("asking_benchmark", "median_asking_psf", "comparable_count", "confidence", "indicative_difference_pct")}
+            inv = investment_metrics(p, rep)
+            auc_cnt = len(events)
+        else:
+            market = None
+            inv = None
+            auc_cnt = None
+            total_red_pct = None
+        out.append({
+            "property": redact(p, lvl),
+            "market": market,
+            "investment": inv,
+            "acquisition": acquisition_estimate(p),
+            "auction_count": auc_cnt,
+            "total_reduction_pct": total_red_pct,
+        })
     return out

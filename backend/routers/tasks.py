@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from lib.auth import audit, current_user, perm
+from lib.auth import STAFF, audit, current_user, perm
 from lib.dates import today_iso
 from lib.db import db
 from lib.engine import now_utc
@@ -122,6 +122,14 @@ async def list_tasks(
 
 @router.post("")
 async def create_task(body: TaskIn, user: dict = Depends(perm("tasks"))):
+    if body.assigned_to:
+        assignee = await db.users.find_one({"id": body.assigned_to, "role": {"$in": list(STAFF)}, "active": {"$ne": False}}, P)
+        if not assignee:
+            raise HTTPException(404, "Assigned staff member not found")
+    if body.customer_id:
+        cust = await db.users.find_one({"id": body.customer_id}, P)
+        if not cust:
+            raise HTTPException(404, "Customer not found")
     n = await db.counters.find_one_and_update({"id": "tsk"}, {"$inc": {"seq": 1}}, upsert=True, return_document=True)
     doc = {
         **body.model_dump(),

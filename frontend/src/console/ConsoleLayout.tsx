@@ -32,6 +32,7 @@ const CONSOLE_NAV = [
   { to: "/console/verification", label: "Verification & Field", area: "verification", icon: ShieldCheck },
   { to: "/console/inspections", label: "Inspections & KYC", area: "inspections", icon: ClipboardCheck },
   { to: "/console/communications", label: "Chat & Comms", area: "comms", icon: MessageSquare },
+  { to: "/console/community", label: "Community Moderation", area: "comms", icon: ShieldCheck },
   { to: "/console/data", label: "Data & Sources", area: "data", icon: Database },
   { to: "/console/commercial", label: "Membership & Finance", area: "commercial", icon: CreditCard },
   { to: "/console/knowledge", label: "Knowledge Centre", area: "knowledge", icon: BookOpen },

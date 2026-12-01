@@ -48,17 +48,41 @@ async def matches_for_requirement(req: dict, limit: int = 60) -> list[dict]:
 
 async def fan_out_new_property(p: dict) -> int:
     """Notify owners of active requirements for which a newly published property is an exact or 5 km nearby match."""
-    sent = 0
-    reqs = await db.requirements.find({"active": True}, P).to_list(5000)
     if p.get("status") != "active":
         return 0
+    reqs = await db.requirements.find({"active": True}, P).to_list(5000)
+    if not reqs:
+        return 0
+    all_locs = await db.localities.find({}, P).to_list(5000)
+    loc_exact: dict[tuple[str, str], dict] = {}
+    loc_city: dict[str, dict] = {}
+    for loc_doc in all_locs:
+        c_key = (loc_doc.get("city") or "").lower()
+        n_key = (loc_doc.get("name") or "").lower()
+        loc_exact.setdefault((c_key, n_key), loc_doc)
+        loc_city.setdefault(c_key, loc_doc)
+
+    matched: list[tuple[dict, dict]] = []
     for r in reqs:
-        loc = await locality_coords(r["city"], r.get("locality"))
+        c_key = (r.get("city") or "").lower()
+        l_name = r.get("locality")
+        loc = loc_exact.get((c_key, l_name.lower())) if l_name else loc_city.get(c_key)
         m = match_property(r, p, loc)
-        if not m or m["tier"] == "potential":
-            continue
-        user = await db.users.find_one({"id": r["user_id"]}, P)
-        from lib.auth import has_plan
+        if m and m["tier"] != "potential":
+            matched.append((r, m))
+    if not matched:
+        return 0
+
+    uids = list({r["user_id"] for r, _ in matched})
+    users_list = await db.users.find({"id": {"$in": uids}}, P).to_list(len(uids))
+    users_by_id = {u["id"]: u for u in users_list}
+
+    from lib.auth import has_plan
+
+    sent = 0
+    match_logs: list[dict] = []
+    for r, m in matched:
+        user = users_by_id.get(r["user_id"])
         if not user or not has_plan(user, "essential"):  # matching alerts are an Essential/Premium entitlement
             continue
         label = "Exact Match" if m["tier"] == "exact" else f"Nearby Match ({m['distance_km']} km)"
@@ -67,9 +91,11 @@ async def fan_out_new_property(p: dict) -> int:
                       f"{'Reserve' if p['listing_type'] == 'auction' else 'Asking'} price: {inr(p['price'])}",
                       f"Configuration: {p.get('config') or p['sub_type']} · {p.get('carpet_area') or '—'} sq.ft carpet"], p,
                      key=f"new_match:{p['id']}:{r['id']}")
-        await db.match_log.insert_one({"id": str(uuid.uuid4()), "user_id": user["id"], "requirement_id": r["id"],
-                                       "property_id": p["id"], "tier": m["tier"], "created_at": now_utc()})
+        match_logs.append({"id": str(uuid.uuid4()), "user_id": user["id"], "requirement_id": r["id"],
+                           "property_id": p["id"], "tier": m["tier"], "created_at": now_utc()})
         sent += 1
+    if match_logs:
+        await db.match_log.insert_many(match_logs)
     return sent
 
 
@@ -105,8 +131,10 @@ async def add_auction_event(p: dict, ev: dict, actor: dict | None = None) -> dic
     notified = 0
     if genuine_drop and actor is not None:
         favs = await db.favourites.find({"property_id": p["id"]}, P).to_list(5000)
+        uids = list({f["user_id"] for f in favs})
+        users_by_id = {u["id"]: u for u in await db.users.find({"id": {"$in": uids}}, P).to_list(len(uids))} if uids else {}
         for f in favs:
-            user = await db.users.find_one({"id": f["user_id"]}, P)
+            user = users_by_id.get(f["user_id"])
             if user:
                 notified += await notify(user, "price_drop", "BYDIQ Price Drop Alert",
                                          price_drop_lines(p, prev, new, ev.get("revised_date")), p,
@@ -116,9 +144,12 @@ async def add_auction_event(p: dict, ev: dict, actor: dict | None = None) -> dic
 
 
 async def notify_favourites(p: dict, ntype: str, subject: str, lines: list[str]) -> int:
+    favs = await db.favourites.find({"property_id": p["id"]}, P).to_list(5000)
+    uids = list({f["user_id"] for f in favs})
+    users_by_id = {u["id"]: u for u in await db.users.find({"id": {"$in": uids}}, P).to_list(len(uids))} if uids else {}
     n = 0
-    for f in await db.favourites.find({"property_id": p["id"]}, P).to_list(5000):
-        user = await db.users.find_one({"id": f["user_id"]}, P)
+    for f in favs:
+        user = users_by_id.get(f["user_id"])
         if user:
             await notify(user, ntype, subject, lines, p)
             n += 1
@@ -127,20 +158,43 @@ async def notify_favourites(p: dict, ntype: str, subject: str, lines: list[str])
 
 async def duplicate_candidates() -> list[dict]:
     props = await db.properties.find({"status": {"$ne": "archived"}, "merged_into": None}, P).to_list(3000)
-    pairs = []
-    for i, a in enumerate(props):
-        for b in props[i + 1:]:
-            if a["city"] != b["city"] or a.get("category") != b.get("category"):
+    buckets: dict[tuple, list[tuple[int, dict]]] = {}
+    for idx, p in enumerate(props):
+        key = ((p.get("city") or "").strip().lower(), (p.get("category") or "").strip().lower(), p.get("bhk"))
+        buckets.setdefault(key, []).append((idx, p))
+
+    ordered_pairs: list[tuple[int, int, dict]] = []
+    for bucket in buckets.values():
+        if len(bucket) < 2:
+            continue
+        for pos, (i, a) in enumerate(bucket):
+            ca = a.get("carpet_area") or 0
+            if not ca:
                 continue
-            d = haversine(a["lat"], a["lng"], b["lat"], b["lng"])
-            ca, cb = a.get("carpet_area") or 0, b.get("carpet_area") or 0
-            area_close = ca and cb and abs(ca - cb) / max(ca, cb) <= 0.05
-            if d <= 0.15 and area_close and a.get("bhk") == b.get("bhk"):
-                score = 100 - d * 200 - (abs(ca - cb) / max(ca, cb) * 200)
-                pairs.append({"a": a, "b": b, "distance_m": round(d * 1000), "area_diff_pct": round(abs(ca - cb) / max(ca, cb) * 100, 2),
-                              "score": round(score), "evidence": ["Same city & category", f"{round(d * 1000)} m apart",
-                                                                  "Same configuration", "Carpet area within 5%"]})
-    return pairs
+            for j, b in bucket[pos + 1:]:
+                cb = b.get("carpet_area") or 0
+                if not cb:
+                    continue
+                area_diff = abs(ca - cb) / max(ca, cb)
+                if area_diff > 0.05:
+                    continue
+                d = haversine(a["lat"], a["lng"], b["lat"], b["lng"])
+                if d <= 0.15:
+                    score = 100 - d * 200 - (area_diff * 200)
+                    ordered_pairs.append((
+                        i,
+                        j,
+                        {
+                            "a": a,
+                            "b": b,
+                            "distance_m": round(d * 1000),
+                            "area_diff_pct": round(area_diff * 100, 2),
+                            "score": round(score),
+                            "evidence": ["Same city & category", f"{round(d * 1000)} m apart", "Same configuration", "Carpet area within 5%"],
+                        },
+                    ))
+    ordered_pairs.sort(key=lambda item: (item[0], item[1]))
+    return [pair for _, _, pair in ordered_pairs]
 
 
 # ---------------- membership entitlements (server-side field stripping) ----------------

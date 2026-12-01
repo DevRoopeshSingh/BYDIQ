@@ -222,12 +222,47 @@ function Profile() {
   const { user } = useMe();
   const qc = useQueryClient();
   const [f, setF] = useState({ name: user?.name ?? "", phone: user?.phone ?? "", city: user?.city ?? "" });
+  const [pw, setPw] = useState({ current_password: "", new_password: "", confirm: "" });
+  const [pwErr, setPwErr] = useState<string | null>(null);
   const save = useMutation({ mutationFn: () => apiPut("/me/profile", f), onSuccess: () => { toast.success("Profile updated"); qc.invalidateQueries({ queryKey: ["me"] }); } });
-  return <Panel className="grid max-w-xl gap-3"><Field label="Email"><input disabled className="aiq-input bg-line-soft" value={user?.email ?? ""} /></Field>
-    <Field label="Full name"><input data-testid="profile-name" className="aiq-input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-    <Field label="Mobile (for WhatsApp alerts, with country code)"><input data-testid="profile-phone" className="aiq-input" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-    <Field label="City"><input data-testid="profile-city" className="aiq-input" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
-    <button data-testid="profile-save" onClick={() => save.mutate()} className={btn.navy}>Save profile</button></Panel>;
+  const changePw = useMutation({
+    mutationFn: () => apiPost("/auth/change-password", { current_password: pw.current_password, new_password: pw.new_password }),
+    onSuccess: () => {
+      setPw({ current_password: "", new_password: "", confirm: "" });
+      setPwErr(null);
+      toast.success("Password updated — other sessions have been signed out");
+      qc.invalidateQueries({ queryKey: ["me"] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e)),
+  });
+  const submitPw = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwErr(null);
+    if (pw.new_password.length < 8) return setPwErr("New password must be at least 8 characters.");
+    if (pw.new_password !== pw.confirm) return setPwErr("New passwords do not match.");
+    if (!changePw.isPending) changePw.mutate();
+  };
+  return (
+    <div className="max-w-xl space-y-6">
+      <Panel className="grid gap-3"><Field label="Email"><input disabled className="aiq-input bg-line-soft" value={user?.email ?? ""} /></Field>
+        <Field label="Full name"><input data-testid="profile-name" className="aiq-input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label="Mobile (for WhatsApp alerts, with country code)"><input data-testid="profile-phone" className="aiq-input" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+        <Field label="City"><input data-testid="profile-city" className="aiq-input" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
+        <button data-testid="profile-save" onClick={() => save.mutate()} className={btn.navy}>Save profile</button>
+      </Panel>
+      <Panel>
+        <h3 className="font-serif text-lg font-bold text-navy">Change password</h3>
+        <p className="mt-0.5 text-xs text-ink-2">Updating your password signs out all other active sessions.</p>
+        <form onSubmit={submitPw} className="mt-4 grid gap-3">
+          <Field label="Current password"><input required type="password" data-testid="change-current-password" className="aiq-input" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Field>
+          <Field label="New password (min. 8 characters)"><input required minLength={8} type="password" data-testid="change-new-password" className="aiq-input" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
+          <Field label="Confirm new password"><input required minLength={8} type="password" data-testid="change-confirm-password" className="aiq-input" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
+          {(pwErr || changePw.isError) && <p className="text-xs font-medium text-bad">{pwErr ?? apiErrorMessage(changePw.error)}</p>}
+          <button data-testid="change-password-submit" disabled={changePw.isPending} className={btn.gold}>{changePw.isPending ? "Updating…" : "Update password"}</button>
+        </form>
+      </Panel>
+    </div>
+  );
 }
 
 export default function Dashboard() {

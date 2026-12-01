@@ -35,17 +35,42 @@ export function Learn() {
 
 export function Article() {
   const { slug = "" } = useParams();
+  const [checked, setChecked] = useState<Record<number, boolean>>({});
   const a = useQuery({ queryKey: ["article", slug], queryFn: () => apiGet<Art>(`/learn/articles/${slug}`) });
   if (a.isLoading) return <Page><Skeleton /></Page>;
   if (!a.data) return <Page><Empty title="Article not found"><Link to="/learn" className={btn.navy}>Back to Learn</Link></Empty></Page>;
   const d = a.data;
+  const items = Array.isArray(d.checklist) ? d.checklist.filter(Boolean) : [];
+  const doneCount = items.filter((_, i) => checked[i]).length;
   return (
     <Page className="max-w-[900px]">
-      <Link to="/learn" className="text-xs font-bold text-gold-ink">← Learn · {d.category}</Link>
+      <Link to="/learn" className="text-xs font-bold text-gold-ink">← Learn · {d.category} · {d.read_min || 5} min read</Link>
       <h1 data-testid="article-title" className="mt-3 font-serif text-4xl font-bold text-navy">{d.title}</h1><p className="mt-3 text-lg text-ink-2">{d.summary}</p>
       <Panel className="mt-8 p-8"><Prose body={d.body ?? ""} /></Panel>
-      {d.checklist.length > 0 && <Panel className="mt-6"><h2 className="font-serif text-xl font-bold text-navy">Checklist</h2><ul className="mt-3 space-y-1 text-sm">{d.checklist.map((c) => <li key={c}>☐ {c}</li>)}</ul>
-        <button data-testid="download-checklist" onClick={() => downloadFile(`BYDIQ-${d.slug}-checklist.txt`, `BYDIQ — ${d.title}\n\n${d.checklist.map((c) => `[ ] ${c}`).join("\n")}\n\nIndicative checklist. Not legal advice.`)} className={`${btn.gold} mt-4`}><Download className="size-4" />Download checklist</button></Panel>}
+      {items.length > 0 && (
+        <Panel className="mt-6">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-serif text-xl font-bold text-navy">Checklist</h2>
+            <span data-testid="checklist-progress" className="text-xs font-bold text-ink-2">{doneCount} / {items.length} checked</span>
+          </div>
+          <ul className="mt-3 space-y-2 text-sm">
+            {items.map((c, idx) => (
+              <li key={`${idx}-${c}`}>
+                <label className="flex cursor-pointer items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={!!checked[idx]}
+                    onChange={(e) => setChecked((prev) => ({ ...prev, [idx]: e.target.checked }))}
+                    className="mt-1 size-4 accent-navy"
+                  />
+                  <span className={checked[idx] ? "line-through text-ink-3" : "text-ink"}>{c}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <button data-testid="download-checklist" onClick={() => downloadFile(`BYDIQ-${d.slug}-checklist.txt`, `BYDIQ — ${d.title}\n\n${items.map((c, idx) => `[${checked[idx] ? "x" : " "}] ${c}`).join("\n")}\n\nIndicative checklist. Not legal advice.`)} className={`${btn.gold} mt-4`}><Download className="size-4" />Download checklist</button>
+        </Panel>
+      )}
       {!!d.related?.length && <div className="mt-8"><p className="mb-3 text-xs font-bold uppercase tracking-wider text-ink-2">Related articles</p><div className="grid gap-3 sm:grid-cols-2">{d.related.map((r) => <Link key={r.slug} to={`/learn/${r.slug}`} className="rounded-xl border border-line bg-white p-4 font-serif font-bold text-navy hover:border-gold">{r.title}</Link>)}</div></div>}
     </Page>
   );

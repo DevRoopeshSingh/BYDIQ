@@ -3,7 +3,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 
 from lib.auth import STAFF, areas_for, audit, current_user, hash_pw, optional_user, perm, public_user
 from lib.dates import today_iso
@@ -12,7 +12,7 @@ from lib.engine import now_utc
 from lib.notify import WA_PHONE_ID, WA_TOKEN, email_html, notify, retry
 from lib.services import (P, add_auction_event, duplicate_candidates, fan_out_new_property, get_property, new_piq_id,
                           notify_favourites, psf)
-from lib.storage import UPLOADS_DIR, put_object, s3_enabled
+from lib.storage import UPLOADS_DIR, put_object, s3_enabled, signed_download_url
 from models.schemas import (ArticleIn, AuctionEventIn, AuctionOutcomeIn, ContentIn, EnquiryUpdate, ImportIn, LocalityIn,
                             MergeIn, PlanIn, PropertyIn, RoleIn, SourceIn, StaffInviteIn)
 import os
@@ -195,7 +195,7 @@ async def upload_file(pid: str, kind: str = Form(...), file: UploadFile = File(.
            "public": kind == "photo", "uploaded_by": user["email"], "created_at": now_utc()}
     await db.files.insert_one(dict(doc))
     if kind == "photo":
-        await db.properties.update_one({"id": p["id"]}, {"$push": {"images": f"/api/files/{fid}"}})
+        await db.properties.update_one({"id": p["id"]}, {"$push": {"images": f"/api/v1/files/{fid}"}})
     await audit(user, "upload", "file", fid, {"property_id": p["id"], "kind": kind, "filename": file.filename})
     return {k: v for k, v in doc.items() if k not in ("path", "_id")}
 
@@ -215,9 +215,12 @@ async def get_file(fid: str, request: Request):
             exp_ts = None
         if exp_ts is None or not sig or exp_ts < _t.time() or not _h.compare_digest(sig, sign(fid, exp_ts)):
             raise HTTPException(403, "This link is invalid or has expired")
-    if not Path(f["path"]).is_file():
+    if f.get("storage") == "s3" and f.get("s3_key") and s3_enabled():
+        return RedirectResponse(signed_download_url(f, expires_in=600), status_code=307)
+    path = f.get("path")
+    if not path or not Path(path).is_file():
         raise HTTPException(404, "File not found on disk")
-    return FileResponse(f["path"], media_type=f["content_type"], filename=f["filename"])
+    return FileResponse(path, media_type=f["content_type"], filename=f["filename"])
 
 
 # ---------------- auctions ----------------
@@ -362,9 +365,20 @@ async def add_locality(body: LocalityIn, user: dict = Depends(perm("data"))):
 @router.get("/customers")
 async def customers(user: dict = Depends(perm("customers"))):
     users = await db.users.find({"role": "customer"}, {"_id": 0, "password_hash": 0}).sort("created_at", -1).to_list(5000)
+    if not users:
+        return users
+    uids = [u["id"] for u in users]
+    fav_counts = {
+        r["_id"]: r["n"]
+        async for r in db.favourites.aggregate([{"$match": {"user_id": {"$in": uids}}}, {"$group": {"_id": "$user_id", "n": {"$sum": 1}}}])
+    }
+    req_counts = {
+        r["_id"]: r["n"]
+        async for r in db.requirements.aggregate([{"$match": {"user_id": {"$in": uids}}}, {"$group": {"_id": "$user_id", "n": {"$sum": 1}}}])
+    }
     for u in users:
-        u["favourites"] = await db.favourites.count_documents({"user_id": u["id"]})
-        u["requirements"] = await db.requirements.count_documents({"user_id": u["id"]})
+        u["favourites"] = fav_counts.get(u["id"], 0)
+        u["requirements"] = req_counts.get(u["id"], 0)
     return users
 
 
@@ -374,8 +388,15 @@ async def customer(uid: str, user: dict = Depends(perm("customers"))):
     if not u:
         raise HTTPException(404, "Customer not found")
     favs = await db.favourites.find({"user_id": uid}, P).to_list(500)
+    fav_pids = [f["property_id"] for f in favs]
+    fav_props = await db.properties.find({"$or": [{"id": {"$in": fav_pids}}, {"piq_id": {"$in": fav_pids}}]}, P).to_list(500) if fav_pids else []
+    prop_by_key = {}
+    for prop in fav_props:
+        prop_by_key[prop["id"]] = prop
+        if prop.get("piq_id"):
+            prop_by_key[prop["piq_id"]] = prop
     return {"user": public_user(u), "requirements": await db.requirements.find({"user_id": uid}, P).to_list(100),
-            "favourites": [await get_property(f["property_id"]) for f in favs],
+            "favourites": [prop_by_key.get(f["property_id"]) for f in favs],
             "subscriptions": await db.subscriptions.find({"user_id": uid}, P).to_list(50),
             "enquiries": await db.enquiries.find({"user_id": uid}, P).to_list(200),
             "consents": await db.consents.find({"user_id": uid}, P).to_list(100)}

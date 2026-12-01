@@ -1,11 +1,12 @@
 import uuid
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from lib.auth import optional_user
 from lib.db import db
 from lib.engine import now_utc
 from lib.notify import notify
+from lib.ratelimit import rate_limit
 from lib.services import P, get_property
 from models.schemas import EnquiryIn
 
@@ -16,7 +17,7 @@ LABEL = {"loan": "Auction loan enquiry", "inspection": "Inspection request", "le
          "partner": "Partner enquiry"}
 
 
-@router.post("/enquiries")
+@router.post("/enquiries", dependencies=[Depends(rate_limit("enquiries_create", limit=10, window_seconds=600))])
 async def create_enquiry(body: EnquiryIn, request: Request):
     user = await optional_user(request)
     prop = await get_property(body.property_id) if body.property_id else None

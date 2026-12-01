@@ -13,9 +13,9 @@
   - SPA routing: `frontend/vercel.json`
   - Env var: `VITE_API_BASE_URL=https://api.bydiq.com`
 - **Backend (Render / Railway / Fly.io / AWS) + MongoDB Atlas:**
-  - Persistent FastAPI (`uvicorn server:app --host 0.0.0.0 --port $PORT`)
+  - Canonical single-worker FastAPI entrypoint: `python backend/start.py` (or `uvicorn server:app --host 0.0.0.0 --port $PORT --workers 1`, `WEB_CONCURRENCY=1`)
   - API mounted on `/api/v1/*` (canonical) and `/api/*` (backward-compatible)
-  - WebSocket endpoint: `/api/v1/ws/chat/{channel_id}`
+  - WebSocket endpoint: `/api/v1/ws/chat/{channel_id}` (in-memory `_Hub`; `start.py` & `server.py` enforce 1 worker where visible; `ConsoleChat` reconnects with exponential backoff + jitter up to 8 retries after >=10s stability check)
 
 ## 3. Production Environment Variable Checklist
 | Variable | Required | Purpose |

@@ -90,3 +90,32 @@ def test_refund_revokes_subscription_and_downgrades_customer(client, admin_clien
         assert me_after["plan_expires_at"] is None
     finally:
         cust.close()
+
+
+def test_public_photo_upload_and_signed_document_download(admin_client, customer_client):
+    pid = admin_client.get("/properties").json()["items"][0]["id"]
+    png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+
+    photo_up = admin_client.post(
+        f"/admin/properties/{pid}/files",
+        data={"kind": "photo"},
+        files={"file": ("photo.png", png_bytes, "image/png")},
+    )
+    assert photo_up.status_code == 200, photo_up.text
+    photo_id = photo_up.json()["id"]
+    assert admin_client.get(f"/files/{photo_id}").status_code == 200
+
+    doc_up = admin_client.post(
+        f"/admin/properties/{pid}/files",
+        data={"kind": "document"},
+        files={"file": ("doc.png", png_bytes, "image/png")},
+    )
+    assert doc_up.status_code == 200, doc_up.text
+    doc_id = doc_up.json()["id"]
+    link = customer_client.get(f"/files/{doc_id}/link")
+    assert link.status_code == 200, link.text
+    url = link.json()["url"]
+    assert url.startswith("/api/v1/files/") or url.startswith("https://")
+    if url.startswith("/api/v1/files/"):
+        dl = httpx.get(f"{API_URL.removesuffix('/api')}{url}", timeout=30.0)
+        assert dl.status_code == 200, dl.text

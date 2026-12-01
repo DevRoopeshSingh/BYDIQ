@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 import httpx
 from pymongo.errors import DuplicateKeyError
 
+from lib.bg import spawn
 from lib.db import db
 from lib.engine import inr, now_utc
 
@@ -101,10 +102,10 @@ def _assert_safe_email(subject: str, html: str) -> None:
                 raise ValueError(f"Anchor text {m.group(1)!r} ≠ real link host {real!r} (G3)")
 
 
-def email_html(name: str, subject: str, lines: list[str], link: str | None) -> str:
+def email_html(name: str, subject: str, lines: list[str], link: str | None, cta_label: str = "View details on BYDIQ") -> str:
     paras = "".join(f'<p style="margin:0 0 10px;font-size:15px;color:#1F1F1F;line-height:1.55">{escape(x)}</p>' for x in lines)
     cta = (f'<p style="margin:18px 0"><a href="{escape(link)}" style="background:#C5A059;color:#ffffff;text-decoration:none;'
-           f'font-weight:bold;padding:11px 20px;border-radius:6px;font-size:14px">View details on BYDIQ</a></p>') if link else ""
+           f'font-weight:bold;padding:11px 20px;border-radius:6px;font-size:14px">{escape(cta_label)}</a></p>') if link else ""
     return (f'<table role="presentation" width="100%" style="background:#FAF8F3;padding:24px 0"><tr><td align="center">'
             f'<table role="presentation" width="560" style="background:#ffffff;border:1px solid #E8E4DA;border-radius:12px">'
             f'<tr><td style="background:#FAF8F3;padding:18px 24px;border-bottom:2px solid #C5A059;border-radius:12px 12px 0 0;font-family:Georgia,serif;font-size:22px;'
@@ -162,7 +163,8 @@ def property_link(p: dict) -> str:
     return f"{APP_URL}/property/{p['id']}"
 
 
-async def notify(user: dict, ntype: str, subject: str, lines: list[str], prop: dict | None = None, key: str | None = None) -> int:
+async def notify(user: dict, ntype: str, subject: str, lines: list[str], prop: dict | None = None, key: str | None = None,
+                 link: str | None = None, cta_label: str = "View details on BYDIQ") -> int:
     if key:  # idempotency: the same event never notifies the same user twice
         try:
             await db.notify_keys.insert_one({"_id": key, "at": now_utc()})
@@ -171,7 +173,7 @@ async def notify(user: dict, ntype: str, subject: str, lines: list[str], prop: d
     prefs = user.get("prefs") or {}
     if (prefs.get("types") or {}).get(ntype) is False:
         return 0
-    link = property_link(prop) if prop else None
+    link = link or (property_link(prop) if prop else None)
     body = "\n".join([subject.upper(), "", *lines] + ([f"View details: {link}"] if link else []))
     base = {"user_id": user["id"], "user_email": user["email"], "type": ntype, "subject": subject, "body": body,
             "property_id": prop["id"] if prop else None, "created_at": now_utc(), "read": False, "attempts": 0}
@@ -191,9 +193,9 @@ async def notify(user: dict, ntype: str, subject: str, lines: list[str], prop: d
         docs.append(wa_doc)
     await db.notifications.insert_many([dict(d) for d in docs])
     if email_doc and email_doc["status"] == "queued":
-        asyncio.create_task(_send_email(email_doc, user["email"], email_html(user.get("name") or "Customer", subject, lines, link)))
+        spawn(_send_email(email_doc, user["email"], email_html(user.get("name") or "Customer", subject, lines, link, cta_label)), name="notify_email")
     if wa_doc and wa_doc["status"] == "queued":
-        asyncio.create_task(_send_whatsapp(wa_doc, user.get("phone")))
+        spawn(_send_whatsapp(wa_doc, user.get("phone")), name="notify_whatsapp")
     return len(docs)
 
 

@@ -3,6 +3,7 @@
 Completely separate from Customer Community and KYC/payment documents.
 """
 
+import logging
 import re
 import uuid
 from collections import defaultdict
@@ -11,12 +12,13 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
-from lib.auth import COOKIE, LEGACY_COOKIE, SECRET, STAFF, perm
+from lib.auth import COOKIE, LEGACY_COOKIE, STAFF, areas_for, authenticate_user_token, perm
 from lib.db import db
 from lib.engine import now_utc
 from lib.services import P
 from routers.tasks import create_auto_task
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/chat", tags=["chat"])
 ws_router = APIRouter(tags=["chat-ws"])
 
@@ -66,6 +68,15 @@ class _Hub:
                 dead.append(ws)
         for ws in dead:
             self.rooms[cid].discard(ws)
+
+    async def close_all(self, code: int = 1001):
+        for cid in list(self.rooms.keys()):
+            for ws in list(self.rooms.get(cid, ())):
+                try:
+                    await ws.close(code=code)
+                except Exception:
+                    pass
+        self.rooms.clear()
 
 
 hub = _Hub()
@@ -195,18 +206,19 @@ async def task_from_message(mid: str, user: dict = Depends(perm("tasks"))):
 
 @ws_router.websocket("/ws/chat/{cid}")
 async def chat_ws(ws: WebSocket, cid: str):
-    import jwt
     tok = ws.cookies.get(COOKIE) or ws.cookies.get(LEGACY_COOKIE)
-    if not tok:
-        await ws.close(code=4401)
-        return
-    try:
-        sub = jwt.decode(tok, SECRET, algorithms=["HS256"])["sub"]
-    except jwt.PyJWTError:
-        await ws.close(code=4401)
-        return
-    u = await db.users.find_one({"id": sub, "active": {"$ne": False}, "role": {"$in": list(STAFF)}}, P)
+    u = await authenticate_user_token(tok)
     if not u:
+        await ws.close(code=4401)
+        return
+    if u.get("role") not in STAFF or "chat" not in await areas_for(u):
+        await ws.close(code=4403)
+        return
+    ch = await db.channels.find_one({"id": cid}, P)
+    if not ch:
+        await ws.close(code=4404)
+        return
+    if ch.get("member_ids") and u["role"] != "director" and u["id"] not in ch["member_ids"]:
         await ws.close(code=4403)
         return
     await hub.join(cid, ws)
@@ -214,4 +226,9 @@ async def chat_ws(ws: WebSocket, cid: str):
         while True:
             await ws.receive_text()
     except WebSocketDisconnect:
+        pass
+    except Exception as exc:
+        logger.exception("Unexpected WebSocket error in channel %s for user %s: %s", cid, u.get("id"), exc)
+        raise
+    finally:
         hub.leave(cid, ws)

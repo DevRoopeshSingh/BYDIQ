@@ -126,6 +126,32 @@ async def add_customer_note(uid: str, body: NoteIn, user: dict = Depends(perm("c
     return doc
 
 
+class TagsIn(BaseModel):
+    tags: list[str] = Field(default_factory=list, max_length=30)
+
+
+@router.patch("/customers/{uid}/tags")
+async def update_customer_tags(uid: str, body: TagsIn, user: dict = Depends(perm("crm"))):
+    u = await db.users.find_one({"id": uid}, P)
+    if not u:
+        raise HTTPException(404, "Customer not found")
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for raw in body.tags:
+        norm = " ".join(raw.split())[:40]
+        if not norm:
+            continue
+        low = norm.lower()
+        if low in seen:
+            continue
+        seen.add(low)
+        cleaned.append(norm)
+    await db.users.update_one({"id": uid}, {"$set": {"tags": cleaned, "updated_at": now_utc()}})
+    await _log_activity(uid, user, "tags", f"Tags updated ({len(cleaned)})", {"tags": cleaned})
+    await audit(user, "update_tags", "customer", uid, {"tags": cleaned})
+    return {"ok": True, "tags": cleaned}
+
+
 @router.post("/customers/{uid}/assign")
 async def assign_rm(uid: str, body: AssignIn, user: dict = Depends(perm("crm"))):
     u = await db.users.find_one({"id": uid}, P)

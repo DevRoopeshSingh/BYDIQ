@@ -129,12 +129,57 @@ async def report_post(pid: str, user: dict = Depends(current_user)):
     return {"ok": True}
 
 
+@router.get("/moderation/posts")
+async def list_moderation_posts(
+    status: Literal["reported", "published", "hidden", "locked", "all"] = "reported",
+    q: str | None = None,
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=50),
+    user: dict = Depends(current_user),
+):
+    if user["role"] not in STAFF:
+        raise HTTPException(403, "Staff only")
+    flt: dict = {}
+    if status == "reported":
+        flt["reports"] = {"$gt": 0}
+    elif status != "all":
+        flt["status"] = status
+    if q:
+        rx = {"$regex": re.escape(q), "$options": "i"}
+        flt["$or"] = [{"title": rx}, {"body": rx}, {"author_name": rx}]
+    total = await db.community_posts.count_documents(flt)
+    sort = [("reports", -1), ("created_at", -1)] if status == "reported" else [("created_at", -1)]
+    items = await db.community_posts.find(flt, P).sort(sort).skip((page - 1) * limit).limit(limit).to_list(limit)
+    return {"items": items, "total": total, "page": page, "limit": limit}
+
+
 @router.patch("/posts/{pid}/moderate")
 async def moderate_post(pid: str, body: ModerateIn, user: dict = Depends(current_user)):
     if user["role"] not in STAFF:
         raise HTTPException(403, "Staff only")
-    res = await db.community_posts.update_one({"id": pid}, {"$set": {"status": body.status, "moderated_by": user["email"], "moderation_reason": body.reason}})
+    now = now_utc()
+    res = await db.community_posts.update_one(
+        {"id": pid},
+        {
+            "$set": {
+                "status": body.status,
+                "moderated_by": user["email"],
+                "moderated_by_id": user["id"],
+                "moderation_reason": body.reason,
+                "moderated_at": now,
+            },
+            "$push": {
+                "moderation_history": {
+                    "status": body.status,
+                    "reason": body.reason,
+                    "by": user["email"],
+                    "by_id": user["id"],
+                    "at": now.isoformat(),
+                }
+            },
+        },
+    )
     if not res.matched_count:
         raise HTTPException(404, "Post not found")
     await audit(user, "moderate", "community_post", pid, {"status": body.status, "reason": body.reason})
-    return {"ok": True}
+    return {"ok": True, "status": body.status}

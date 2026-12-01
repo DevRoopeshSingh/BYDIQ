@@ -1,5 +1,6 @@
 import { Navigate, Outlet, Route, Routes, useParams } from "react-router-dom";
 import Layout from "@/components/Layout";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Home from "@/pages/Home";
 import Explore from "@/pages/Explore";
 import PropertyDetail from "@/pages/PropertyDetail";
@@ -9,12 +10,13 @@ import Dashboard from "@/pages/Dashboard";
 import AuctionLoan from "@/pages/AuctionLoan";
 import Simulator from "@/pages/Simulator";
 import { CommunityForum } from "@/pages/Community";
-import { Compare, Invoice, Login, Pricing, Register } from "@/pages/Account";
+import { Compare, ForgotPassword, Invoice, Login, Pricing, Register, ResetPassword } from "@/pages/Account";
 import { About, Article, Contact, HNI, HowItWorks, Learn, Legal, NotFound } from "@/pages/Content";
 import ConsoleLayout from "@/console/ConsoleLayout";
 import { CommandCentre, KnowledgeCentre, TaskManager } from "@/console/ConsoleDashboard";
 import { CrmHome, CustomerWorkspace } from "@/console/ConsoleCRM";
 import { EmployeeChat } from "@/console/ConsoleChat";
+import { CommunityModeration } from "@/console/ConsoleCommunity";
 import {
   Approvals, Auctions, Audit, Commercial, Comms, ContentAdmin,
   Data, Enquiries, InspectionsAdmin, KycAdmin, Properties, Staff, VerificationDesk,
@@ -26,11 +28,11 @@ function ToolRoute() {
 }
 
 function PublicShell() {
-  return <Layout><Outlet /></Layout>;
+  return <Layout><ErrorBoundary><Outlet /></ErrorBoundary></Layout>;
 }
 
 function ConsoleShell() {
-  return <ConsoleLayout><Outlet /></ConsoleLayout>;
+  return <ConsoleLayout><ErrorBoundary><Outlet /></ErrorBoundary></ConsoleLayout>;
 }
 
 export default function App() {
@@ -49,6 +51,7 @@ export default function App() {
         <Route path="verification" element={<VerificationDesk />} />
         <Route path="inspections" element={<><InspectionsAdmin /><div className="mt-6"><KycAdmin /></div></>} />
         <Route path="communications" element={<EmployeeChat opsComms={<><Comms /><div className="mt-6"><Enquiries /></div></>} />} />
+        <Route path="community" element={<CommunityModeration />} />
         <Route path="data" element={<Data />} />
         <Route path="commercial" element={<Commercial />} />
         <Route path="knowledge" element={<KnowledgeCentre />} />
@@ -77,6 +80,8 @@ export default function App() {
         <Route path="/compare" element={<Compare />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/dashboard/:tab" element={<Dashboard />} />
         <Route path="/favourites" element={<Dashboard />} />

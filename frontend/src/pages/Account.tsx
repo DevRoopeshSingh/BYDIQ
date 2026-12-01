@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check } from "lucide-react";
+import { Check, Eye, EyeOff } from "lucide-react";
 import { apiGet, apiPost } from "@/lib/api";
 import type { CheckoutOut, CompareRow, Payment, PlanDef, User } from "@/lib/types";
 import { apiErrorMessage, fmtDate, inr, inrFull, pct, titleCase } from "@/lib/format";
@@ -36,9 +36,110 @@ export function Login() {
       <form onSubmit={(e) => { e.preventDefault(); m.mutate(); }} className="space-y-4">
         <Field label="Email"><input required type="email" data-testid="login-email" className="aiq-input" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
         <Field label="Password"><input required type="password" data-testid="login-password" className="aiq-input" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+        <div className="flex justify-end">
+          <Link to="/forgot-password" data-testid="forgot-password-link" className="text-xs font-bold text-gold-ink hover:underline">Forgot password?</Link>
+        </div>
         <button data-testid="login-submit" disabled={m.isPending} className={cn(btn.navy, "w-full py-2.5")}>{m.isPending ? "Signing in…" : "Sign in"}</button>
         <p className="text-center text-sm text-ink-2">New to BYDIQ? <Link to="/register" className="font-bold text-gold-ink">Create an account</Link></p>
       </form>
+    </AuthShell>
+  );
+}
+
+export function ForgotPassword() {
+  const [email, setEmail] = useState("");
+  const [sentMsg, setSentMsg] = useState<string | null>(null);
+  const m = useMutation({
+    mutationFn: () => apiPost<{ ok: boolean; message: string }>("/auth/forgot-password", { email }),
+    onSuccess: (res) => {
+      const msg = res?.message || "If an account exists for that email, reset instructions have been sent.";
+      setSentMsg(msg);
+      toast.success("Reset instructions sent if the account exists");
+    },
+    onError: (e) => toast.error(apiErrorMessage(e)),
+  });
+
+  return (
+    <AuthShell title="Forgot password" sub="Enter your registered email address to receive a password reset link.">
+      {sentMsg ? (
+        <div data-testid="forgot-success" className="space-y-4 rounded-xl border border-ok/30 bg-ok-soft p-5">
+          <p className="text-sm font-medium text-navy">{sentMsg}</p>
+          <p className="text-xs text-ink-2">Check your inbox (and spam folder) for a link valid for 1 hour.</p>
+          <Link to="/login" className={cn(btn.navy, "w-full py-2.5")}>Back to sign in</Link>
+        </div>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); if (!m.isPending) m.mutate(); }} className="space-y-4">
+          <Field label="Email address">
+            <input required type="email" data-testid="forgot-email" className="aiq-input" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          {m.isError && <p className="text-xs font-medium text-bad">{apiErrorMessage(m.error)}</p>}
+          <button data-testid="forgot-submit" disabled={m.isPending} className={cn(btn.navy, "w-full py-2.5")}>
+            {m.isPending ? "Sending…" : "Send reset link"}
+          </button>
+          <p className="text-center text-sm text-ink-2">Remembered your password? <Link to="/login" className="font-bold text-gold-ink">Sign in</Link></p>
+        </form>
+      )}
+    </AuthShell>
+  );
+}
+
+export function ResetPassword() {
+  const [params] = useSearchParams();
+  const nav = useNavigate();
+  const token = params.get("token") ?? "";
+  const [pw, setPw] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [localErr, setLocalErr] = useState<string | null>(null);
+
+  const m = useMutation({
+    mutationFn: () => apiPost<{ ok: boolean }>("/auth/reset-password", { token, new_password: pw }),
+    onSuccess: () => {
+      toast.success("Password reset successfully. Please sign in.");
+      nav("/login");
+    },
+    onError: (e) => toast.error(apiErrorMessage(e)),
+  });
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setLocalErr(null);
+    if (pw.length < 8) return setLocalErr("Password must be at least 8 characters.");
+    if (pw !== confirm) return setLocalErr("Passwords do not match.");
+    if (!m.isPending) m.mutate();
+  };
+
+  return (
+    <AuthShell title="Set a new password" sub="Choose a strong password (minimum 8 characters).">
+      {!token ? (
+        <div data-testid="reset-missing-token" className="space-y-4 rounded-xl border border-bad/30 bg-bad-soft p-5">
+          <p className="text-sm font-medium text-bad">This password reset link is invalid or incomplete.</p>
+          <Link to="/forgot-password" className={cn(btn.navy, "w-full py-2.5")}>Request a new reset link</Link>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <Field label="New password (min. 8 characters)">
+            <div className="relative">
+              <input required minLength={8} type={showPw ? "text" : "password"} data-testid="reset-password" className="aiq-input pr-10" value={pw} onChange={(e) => setPw(e.target.value)} />
+              <button type="button" aria-label={showPw ? "Hide password" : "Show password"} onClick={() => setShowPw((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-3 hover:text-navy">
+                {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </div>
+          </Field>
+          <Field label="Confirm new password">
+            <input required minLength={8} type={showPw ? "text" : "password"} data-testid="reset-confirm" className="aiq-input" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          </Field>
+          {(localErr || m.isError) && (
+            <div className="space-y-1 text-xs font-medium text-bad">
+              <p>{localErr ?? apiErrorMessage(m.error)}</p>
+              {m.isError && <Link to="/forgot-password" className="inline-block font-bold text-gold-ink underline">Request a new reset link</Link>}
+            </div>
+          )}
+          <button data-testid="reset-submit" disabled={m.isPending} className={cn(btn.gold, "w-full py-2.5")}>
+            {m.isPending ? "Updating password…" : "Reset password"}
+          </button>
+        </form>
+      )}
     </AuthShell>
   );
 }

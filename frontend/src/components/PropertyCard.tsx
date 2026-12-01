@@ -5,6 +5,7 @@ import type { Property } from "@/lib/types";
 import { fmtDate, inr, inrFull, titleCase } from "@/lib/format";
 import { getCompare, toggleCompare, useFavourite } from "@/lib/hooks";
 import { PossessionBadge, VerifyBadge, btn } from "./bits";
+import { resolveAssetUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 function useCompareIds() {
@@ -72,7 +73,7 @@ export function PropertyListCard({ p }: { p: Property }) {
       className="group grid gap-5 rounded-2xl border border-line bg-white p-5 transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-gold hover:shadow-md md:grid-cols-[180px_1fr_220px]">
       <Link to={`/property/${p.id}`} className="relative h-40 overflow-hidden rounded-xl bg-line-soft md:h-full">
         {p.images[0] ? (
-          <img src={p.images[0]} alt={p.title} loading="lazy" className="size-full object-cover transition-transform duration-300 group-hover:scale-105" />
+          <img src={resolveAssetUrl(p.images[0])} alt={p.title} loading="lazy" className="size-full object-cover transition-transform duration-300 group-hover:scale-105" />
         ) : (
           <div className="grid size-full place-items-center text-xs text-ink-3"><Building2 className="size-6 opacity-40" /></div>
         )}
@@ -115,7 +116,7 @@ export function PropertyGridCard({ p }: { p: Property }) {
       className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-white transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-gold hover:shadow-md">
       <div className="relative h-44 overflow-hidden bg-line-soft">
         {p.images[0] ? (
-          <img src={p.images[0]} alt={p.title} loading="lazy" className="size-full object-cover transition-transform duration-300 group-hover:scale-105" />
+          <img src={resolveAssetUrl(p.images[0])} alt={p.title} loading="lazy" className="size-full object-cover transition-transform duration-300 group-hover:scale-105" />
         ) : (
           <div className="grid size-full place-items-center text-ink-3"><Building2 className="size-8 opacity-35" /></div>
         )}

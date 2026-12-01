@@ -14,6 +14,11 @@ from lib.engine import now_utc
 pwd = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 COOKIE = "bydiq_session"
 LEGACY_COOKIE = "aiq_session"
+COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN", "").strip() or None
+COOKIE_SAMESITE = os.environ.get("COOKIE_SAMESITE", "lax").strip().lower()
+if COOKIE_SAMESITE not in ("lax", "strict", "none"):
+    raise RuntimeError("COOKIE_SAMESITE must be one of: lax, strict, none")
+_COOKIE_SECURE_ENV = os.environ.get("COOKIE_SECURE", "").strip().lower()
 SECRET = os.environ.get("JWT_SECRET", "")
 if not SECRET:
     raise RuntimeError("JWT_SECRET environment variable must be set")
@@ -58,11 +63,30 @@ def verify_pw(p: str, h: str) -> bool:
     return pwd.verify(p, h)
 
 
+def _cookie_flags(request: Request) -> dict:
+    is_https = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    if _COOKIE_SECURE_ENV in ("1", "true", "yes"):
+        secure = True
+    elif _COOKIE_SECURE_ENV in ("0", "false", "no"):
+        secure = COOKIE_SAMESITE == "none"  # browsers reject SameSite=None without Secure
+    else:
+        secure = is_https or COOKIE_SAMESITE == "none"
+    flags = {"httponly": True, "samesite": COOKIE_SAMESITE, "secure": secure, "path": "/"}
+    if COOKIE_DOMAIN:
+        flags["domain"] = COOKIE_DOMAIN
+    return flags
+
+
 def set_session(request: Request, resp: Response, user_id: str) -> None:
     now = now_utc()
     token = jwt.encode({"sub": user_id, "iat": int(now.timestamp()), "exp": now + timedelta(days=7)}, SECRET, algorithm="HS256")
-    secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
-    resp.set_cookie(COOKIE, token, httponly=True, samesite="lax", secure=secure, max_age=7 * 86400, path="/")
+    resp.set_cookie(COOKIE, token, max_age=7 * 86400, **_cookie_flags(request))
+
+
+def clear_session(request: Request, resp: Response) -> None:
+    flags = _cookie_flags(request)
+    resp.delete_cookie(COOKIE, **{k: flags[k] for k in ("path", "domain", "secure", "httponly", "samesite") if k in flags})
+    resp.delete_cookie(LEGACY_COOKIE, **{k: flags[k] for k in ("path", "domain", "secure", "httponly", "samesite") if k in flags})
 
 
 def public_user(u: dict) -> dict:
@@ -79,8 +103,7 @@ def public_user(u: dict) -> dict:
     }
 
 
-async def optional_user(request: Request) -> dict | None:
-    tok = request.cookies.get(COOKIE) or request.cookies.get(LEGACY_COOKIE)
+async def authenticate_user_token(tok: str | None) -> dict | None:
     if not tok:
         return None
     try:
@@ -95,6 +118,11 @@ async def optional_user(request: Request) -> dict | None:
     if min_iat and payload.get("iat") and payload["iat"] < min_iat:
         return None
     return u
+
+
+async def optional_user(request: Request) -> dict | None:
+    tok = request.cookies.get(COOKIE) or request.cookies.get(LEGACY_COOKIE)
+    return await authenticate_user_token(tok)
 
 
 async def current_user(request: Request) -> dict:

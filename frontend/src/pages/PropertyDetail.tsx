@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ExternalLink, FileText, KeyRound, Landmark, MapPin } from "lucide-react";
-import { apiGet, apiPost } from "@/lib/api";
+import { apiGet, apiPost, resolveAssetUrl } from "@/lib/api";
 import type { MarketResp, PropertyDetail as PD } from "@/lib/types";
 import { InspectionRequest } from "./Inspections";
 import { PropertyGridCard } from "@/components/PropertyCard";
@@ -33,7 +33,7 @@ export default function PropertyDetail() {
   const inv = r?.investment;
   const acq = m.data?.acquisition ?? null;
   const lvl = d.data.access_level;
-  const openFile = async (fid: string) => { try { const l = await apiGet<{ url: string }>(`/files/${fid}/link`); window.open(l.url, "_blank"); } catch (e) { toast.error(apiErrorMessage(e, "Sign in with Essential or Premium to view documents")); } };
+  const openFile = async (fid: string) => { try { const l = await apiGet<{ url: string }>(`/files/${fid}/link`); window.open(resolveAssetUrl(l.url), "_blank"); } catch (e) { toast.error(apiErrorMessage(e, "Sign in with Essential or Premium to view documents")); } };
   const chart = h.events.filter((e) => e.verified).map((e) => ({ name: `#${e.auction_no} ${fmtDate(e.auction_date)}`, reserve: e.reserve_price }));
   const specs: [string, string][] = [["Property type", `${titleCase(p.category)} · ${p.sub_type}`], ["Configuration", p.config ?? "—"], ["Carpet area", p.carpet_area ? `${num(p.carpet_area)} sq.ft` : "—"],
     ["Built-up area", p.builtup_area ? `${num(p.builtup_area)} sq.ft` : "—"], ["Price per sq.ft (carpet)", inrFull(p.price_psf)], ["Floor", p.floor ?? "—"], ["Parking", p.parking != null ? String(p.parking) : "—"],
@@ -45,7 +45,7 @@ export default function PropertyDetail() {
         <div>
           <div className="relative h-72 overflow-hidden rounded-2xl border border-line bg-line-soft sm:h-96">
             {p.images[imgIdx] ? (
-              <img src={p.images[imgIdx]} alt={p.title} className="size-full object-cover" />
+              <img src={resolveAssetUrl(p.images[imgIdx])} alt={p.title} className="size-full object-cover" />
             ) : (
               <div className="grid size-full place-items-center text-sm text-ink-3">No photograph available</div>
             )}
@@ -55,7 +55,7 @@ export default function PropertyDetail() {
             <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
               {p.images.map((src, i) => (
                 <button key={i} type="button" onClick={() => setImgIdx(i)} className={`h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 ${i === imgIdx ? "border-gold" : "border-transparent opacity-70 hover:opacity-100"}`}>
-                  <img src={src} alt={`${p.title} ${i + 1}`} className="size-full object-cover" />
+                  <img src={resolveAssetUrl(src)} alt={`${p.title} ${i + 1}`} className="size-full object-cover" />
                 </button>
               ))}
             </div>

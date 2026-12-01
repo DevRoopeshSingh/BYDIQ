@@ -28,4 +28,22 @@ test.describe("BYDIQ Three-App Suite", () => {
     await expect(page).toHaveURL(/\/console/);
     await expect(page.getByText("Employee OS")).toBeVisible();
   });
+
+  test("Forgot password & reset password validation UI", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByTestId("forgot-password-link").click();
+    await expect(page).toHaveURL(/\/forgot-password/);
+    await page.getByTestId("forgot-email").fill("unknown@example.com");
+    await page.getByTestId("forgot-submit").click();
+    await expect(page.getByTestId("forgot-success")).toBeVisible();
+
+    await page.goto("/reset-password");
+    await expect(page.getByTestId("reset-missing-token")).toBeVisible();
+
+    await page.goto("/reset-password?token=sample-token");
+    await page.getByTestId("reset-password").fill("StrongPass@1");
+    await page.getByTestId("reset-confirm").fill("MismatchPass@2");
+    await page.getByTestId("reset-submit").click();
+    await expect(page.getByText("Passwords do not match.")).toBeVisible();
+  });
 });
